@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>La Forge des Exilés — Serveur Conan Exiles</title>
+  <!-- Typographie médiévale / fantasy pour les titres et Inter pour la lecture -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Variables de thème : fer forgé, braises et bronze */
+    :root {
+      --bg-void: #09090b;
+      --bg-iron: #121216;
+      --bg-card: rgba(20, 19, 23, 0.9);
+      --border-iron: rgba(199, 149, 86, 0.24);
+      --border-ember: rgba(234, 88, 12, 0.62);
+      --text-main: #f4efe8;
+      --text-muted: #b4a99c;
+      --ember: #ea580c;
+      --amber: #f59e0b;
+      --ember-glow: rgba(234, 88, 12, 0.32);
+      --bronze: #c79556;
+      --discord: #5865f2;
+      --discord-glow: rgba(88, 101, 242, 0.32);
+      --ok: #22c55e;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: var(--text-main);
+      background-color: var(--bg-void);
+      background-image:
+        radial-gradient(ellipse 85% 55% at 50% -8%, rgba(234, 88, 12, 0.2), transparent 65%),
+        radial-gradient(circle at 15% 75%, rgba(245, 158, 11, 0.08), transparent 45%),
+        repeating-linear-gradient(
+          45deg,
+          rgba(255, 255, 255, 0.012) 0px,
+          rgba(255, 255, 255, 0.012) 1px,
+          transparent 1px,
+          transparent 14px
+        );
+      line-height: 1.65;
+      overflow-x: hidden;
+    }
+
+    /* Toile de braises animées en arrière-plan */
+    #ember-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.85;
+      transition: opacity 0.3s ease;
+    }
+
+    body.perf-lite #ember-canvas {
+      opacity: 0.25;
+    }
+
+    /* Barre de navigation supérieure */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(14px);
+      background: rgba(9, 9, 11, 0.78);
+      border-bottom: 1px solid rgba(199, 149, 86, 0.18);
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .brand-mini {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      text-decoration: none;
+      color: #fff6ec;
+      font-family: 'Cinzel', Georgia, serif;
+      font-weight: 700;
+      font-size: 0.98rem;
+      letter-spacing: 0.05em;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .nav-link, .ctrl-btn {
+      padding: 0.45rem 0.8rem;
+      border-radius: 9px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-decoration: none;
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .nav-link:hover, .ctrl-btn:hover {
+      color: #fff6ec;
+      background: rgba(245, 158, 11, 0.1);
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+
+    .ctrl-btn[aria-pressed="true"] {
+      color: var(--amber);
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    /* Bandeau statut / ticker clans & serveur */
+    .ticker-wrap {
+      position: relative;
+      z-index: 10;
+      border-bottom: 1px solid rgba(199, 149, 86, 0.16);
+      background: rgba(18, 18, 22, 0.88);
+      overflow: hidden;
+    }
+
+    .ticker-track {
+      display: flex;
+      width: max-content;
+      animation: tickerScroll 34s linear infinite;
+    }
+
+    .ticker-wrap:hover .ticker-track {
+      animation-play-state: paused;
+    }
+
+    .ticker-group {
+      display: flex;
+      align-items: center;
+      gap: 2.2rem;
+      padding: 0.58rem 1.1rem;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .ticker-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .ticker-item strong {
+      color: #fff2e2;
+      font-weight: 600;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+      box-shadow: 0 0 10px var(--amber);
+      animation: pulseGlow 2s ease-in-out infinite;
+    }
+
+    .pulse-dot.ok {
+      background: var(--ok);
+      box-shadow: 0 0 10px var(--ok);
+    }
+
+    @keyframes tickerScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+
+    .container {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 3.5rem;
+    }
+
+    /* En-tête / Hero */
+    .hero {
+      position: relative;
+      text-align: center;
+      padding: 2.85rem 1.75rem 2.65rem;
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(30, 25, 22, 0.92) 0%, rgba(15, 14, 18, 0.96) 100%);
+      border: 1px solid var(--border-iron);
+      box-shadow:
+        0 26px 65px rgba(0, 0, 0, 0.72),
+        inset 0 1px 0 rgba(255, 215, 165, 0.16);
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 72%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--amber), var(--ember), transparent);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 0.8rem;
+    }
+
+    h1 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: clamp(2.15rem, 5.6vw, 3.7rem);
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      line-height: 1.14;
+      color: #fff7ed;
+      text-shadow: 0 4px 30px rgba(234, 88, 12, 0.38);
+      margin-bottom: 0.75rem;
+    }
+
+    .subtitle {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: clamp(0.98rem, 2.2vw, 1.25rem);
+      font-weight: 600;
+      color: var(--amber);
+      letter-spacing: 0.06em;
+      margin-bottom: 1.35rem;
+    }
+
+    .hero-text {
+      max-width: 740px;
+      margin: 0 auto 1.85rem;
+      font-size: clamp(1rem, 1.8vw, 1.12rem);
+      color: var(--text-main);
+    }
+
+    /* Bandeau d'informations / badges */
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.65rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.48rem 0.95rem;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      color: #f8ead8;
+      background: rgba(234, 88, 12, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .badge:hover {
+      transform: translateY(-2px);
+      border-color: var(--amber);
+    }
+
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--amber);
+      box-shadow: 0 0 8px var(--amber);
+    }
+
+    /* Révélation au défilement */
+    .reveal {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Grille des 2 cartes principales */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem;
+      margin-top: 2.1rem;
+    }
+
+    .card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 2rem 1.75rem;
+      border-radius: 18px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-iron);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52);
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+    }
+
+    .card-discord:hover {
+      border-color: rgba(88, 101, 242, 0.72);
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(88, 101, 242, 0.28);
+    }
+
+    .card-radmin:hover {
+      border-color: var(--border-ember);
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(234, 88, 12, 0.3);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+      margin-bottom: 1.1rem;
+    }
+
+    .icon-box {
+      width: 48px;
+      height: 48px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .icon-discord {
+      background: rgba(88, 101, 242, 0.18);
+      color: #a5afff;
+    }
+
+    .icon-radmin {
+      background: rgba(234, 88, 12, 0.2);
+      color: #fb923c;
+    }
+
+    .card h2 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #fff6ec;
+      line-height: 1.25;
+    }
+
+    .card-tag {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .card-body {
+      color: var(--text-muted);
+      font-size: 0.97rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .card-body p + p {
+      margin-top: 0.85rem;
+    }
+
+    .card-body strong {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .card-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .card-actions-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.65rem;
+    }
+
+    /* Boutons d'action */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.55rem;
+      padding: 0.92rem 1.25rem;
+      border-radius: 12px;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.98rem;
+      font-weight: 600;
+      text-decoration: none;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease, background 0.2s ease;
+      cursor: pointer;
+    }
+
+    .btn:active {
+      transform: scale(0.985);
+    }
+
+    .btn:focus-visible, .tab-btn:focus-visible, .step-check:focus-visible, .ctrl-btn:focus-visible, .nav-link:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 2px;
+    }
+
+    .btn-discord {
+      background: linear-gradient(135deg, #5865f2, #434fd6);
+      box-shadow: 0 10px 24px var(--discord-glow);
+    }
+
+    .btn-discord:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-radmin {
+      background: linear-gradient(135deg, #ea580c, #b45309);
+      box-shadow: 0 10px 24px var(--ember-glow);
+    }
+
+    .btn-radmin:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.05);
+      color: #f4efe8;
+      border-color: rgba(199, 149, 86, 0.35);
+    }
+
+    .btn-ghost:hover {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: var(--amber);
+    }
+
+    /* Sections interactives */
+    .panel {
+      margin-top: 2rem;
+      padding: 2rem 1.75rem;
+      border-radius: 18px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-iron);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.4rem;
+    }
+
+    .panel h2 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: clamp(1.3rem, 2.5vw, 1.7rem);
+      color: #fff6ec;
+    }
+
+    .panel-sub {
+      color: var(--text-muted);
+      font-size: 0.93rem;
+      margin-top: 0.25rem;
+    }
+
+    /* Stepper d'intégration interactif */
+    .progress-wrap {
+      min-width: 210px;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      color: var(--amber);
+      font-weight: 600;
+      margin-bottom: 0.4rem;
+    }
+
+    .progress-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--ember), var(--amber));
+      transition: width 0.35s ease;
+    }
+
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .step-card {
+      padding: 1.25rem;
+      border-radius: 14px;
+      background: rgba(12, 12, 16, 0.78);
+      border: 1px solid rgba(199, 149, 86, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .step-card.is-done {
+      border-color: rgba(34, 197, 94, 0.55);
+      background: rgba(20, 34, 26, 0.45);
+    }
+
+    .step-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .step-num {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--amber);
+      letter-spacing: 0.08em;
+    }
+
+    .step-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      cursor: pointer;
+    }
+
+    .step-card.is-done .step-check {
+      color: #bbf7d0;
+      background: rgba(34, 197, 94, 0.18);
+      border-color: rgba(34, 197, 94, 0.5);
+    }
+
+    .step-card h3 {
+      font-size: 1.03rem;
+      color: #fff6ec;
+    }
+
+    .step-card p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    /* Hub de synchronisation (onglets) */
+    .tabs {
+      display: flex;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.25rem;
+    }
+
+    .tab-btn {
+      padding: 0.65rem 1.05rem;
+      border-radius: 11px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(199, 149, 86, 0.22);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn:hover {
+      color: #fff6ec;
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    .tab-btn[aria-selected="true"] {
+      color: #09090b;
+      background: linear-gradient(135deg, var(--amber), var(--ember));
+      border-color: transparent;
+      box-shadow: 0 8px 20px rgba(234, 88, 12, 0.3);
+    }
+
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .preview-card {
+      padding: 1.2rem;
+      border-radius: 14px;
+      background: rgba(12, 12, 16, 0.82);
+      border: 1px solid rgba(245, 158, 11, 0.2);
+    }
+
+    .preview-meta {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--amber);
+      font-weight: 600;
+      margin-bottom: 0.4rem;
+    }
+
+    .preview-card h3 {
+      font-size: 1.05rem;
+      color: #fff6ec;
+      margin-bottom: 0.4rem;
+    }
+
+    .preview-card p {
+      font-size: 0.89rem;
+      color: var(--text-muted);
+    }
+
+    .preview-note {
+      margin-top: 1rem;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    /* Modale Infos de connexion */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+      background: rgba(0, 0, 0, 0.74);
+      backdrop-filter: blur(6px);
+    }
+
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      padding: 1.75rem;
+      border-radius: 18px;
+      background: #141318;
+      border: 1px solid var(--border-ember);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .modal h3 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 1.3rem;
+      color: #fff6ec;
+    }
+
+    .modal-close {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff6ec;
+      font-size: 1.15rem;
+      cursor: pointer;
+    }
+
+    .info-box {
+      margin: 1rem 0;
+      padding: 1rem;
+      border-radius: 12px;
+      background: rgba(9, 9, 11, 0.75);
+      border: 1px dashed rgba(245, 158, 11, 0.45);
+      font-size: 0.92rem;
+      color: var(--text-main);
+    }
+
+    .info-box div + div {
+      margin-top: 0.45rem;
+    }
+
+    /* Toast de notification */
+    .toast {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 80;
+      padding: 0.8rem 1.15rem;
+      border-radius: 12px;
+      background: #18181f;
+      border: 1px solid var(--amber);
+      color: #fff7ed;
+      font-size: 0.9rem;
+      font-weight: 500;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Pied de page */
+    footer {
+      margin-top: 2.35rem;
+      text-align: center;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .steps-grid, .preview-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .cards-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .container {
+        padding: 1.15rem 0.85rem 2.6rem;
+      }
+
+      .hero {
+        padding: 2.1rem 1.15rem 1.9rem;
+        border-radius: 16px;
+      }
+
+      .card, .panel {
+        padding: 1.45rem 1.15rem;
+        border-radius: 15px;
+      }
+
+      .card-actions-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Toile de braises et étincelles -->
+  <canvas id="ember-canvas" aria-hidden="true"></canvas>
+
+  <!-- Navigation supérieure -->
+  <nav class="topbar" aria-label="Navigation principale">
+    <div class="topbar-inner">
+      <a class="brand-mini" href="#top">
+        <span>La Forge des Exilés</span>
+      </a>
+      <div class="nav-links">
+        <a class="nav-link" href="#acces">Accès</a>
+        <a class="nav-link" href="#etapes">Connexion</a>
+        <a class="nav-link" href="#hub">Aperçu Hub</a>
+        <button id="perf-toggle" class="ctrl-btn" type="button" aria-pressed="false">
+          Mode Perf : OFF
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Ticker de statut serveur & clans -->
+  <div class="ticker-wrap" aria-label="Statut du serveur">
+    <div class="ticker-track">
+      <div class="ticker-group">
+        <span class="ticker-item"><span class="pulse-dot ok"></span><strong>Serveur Local Temporaire</strong> — futur serveur dédié prévu</span>
+        <span class="ticker-item"><span class="pulse-dot"></span><strong>Capacité : 50 joueurs max</strong> (optimisation anti-lag)</span>
+        <span class="ticker-item"><span class="pulse-dot"></span><strong>Mode : Semi-RP &amp; Guerres de Clans</strong></span>
+        <span class="ticker-item"><span class="pulse-dot ok"></span><strong>Synchro Site ↔ Jeu</strong> — points, quêtes &amp; achats</span>
+      </div>
+      <div class="ticker-group" aria-hidden="true">
+        <span class="ticker-item"><span class="pulse-dot ok"></span><strong>Serveur Local Temporaire</strong> — futur serveur dédié prévu</span>
+        <span class="ticker-item"><span class="pulse-dot"></span><strong>Capacité : 50 joueurs max</strong> (optimisation anti-lag)</span>
+        <span class="ticker-item"><span class="pulse-dot"></span><strong>Mode : Semi-RP &amp; Guerres de Clans</strong></span>
+        <span class="ticker-item"><span class="pulse-dot ok"></span><strong>Synchro Site ↔ Jeu</strong> — points, quêtes &amp; achats</span>
+      </div>
+    </div>
+  </div>
+
+  <main id="top" class="container">
+    <!-- Section Hero -->
+    <header class="hero">
+      <div class="eyebrow">
+        <span>⚔️</span>
+        <span>Terres de l'Exil</span>
+      </div>
+      <h1>La Forge des Exilés</h1>
+      <p class="subtitle">Serveur Conan Exiles • Semi-RP &amp; Guerres de Clans</p>
+      <p class="hero-text">
+        Bienvenue sur la page d'accueil de <strong>La Forge des Exilés</strong>, un serveur Conan Exiles
+        <strong>Semi-RP</strong> rythmé par des <strong>guerres de clans</strong>. Le site web est relié au serveur
+        du jeu pour gagner des points et obtenir des récompenses.
+      </p>
+
+      <!-- Bandeau d'informations -->
+      <div class="badges" aria-label="Caractéristiques du serveur">
+        <span class="badge"><span class="badge-dot"></span>Semi-RP</span>
+        <span class="badge"><span class="badge-dot"></span>Guerres de Clans</span>
+        <span class="badge"><span class="badge-dot"></span>Limité à 50 joueurs</span>
+        <span class="badge"><span class="badge-dot"></span>Points &amp; Récompenses</span>
+        <span class="badge"><span class="badge-dot"></span>Serveur local temporaire</span>
+      </div>
+    </header>
+
+    <!-- Deux cartes d'accès : Discord & Radmin VPN -->
+    <section id="acces" class="cards-grid reveal" aria-label="Accès communauté et connexion">
+      <!-- Carte Discord -->
+      <article class="card card-discord">
+        <div>
+          <div class="card-header">
+            <div class="icon-box icon-discord" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>
+              </svg>
+            </div>
+            <div>
+              <div class="card-tag">Communauté &amp; Infos</div>
+              <h2>Discord Officiel</h2>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <p>
+              C'est sur le Discord que vous retrouverez la communauté de <strong>La Forge des Exilés</strong> :
+              partage de contenu, discussions et événements.
+            </p>
+            <p>
+              On y retrouve les identifiants de connexion de l'instance <strong>Radmin VPN</strong> ainsi que
+              l'<strong>IP du serveur Conan Exiles</strong>.
+            </p>
+          </div>
+        </div>
+
+        <div class="card-actions">
+          <div class="card-actions-row">
+            <a
+              class="btn btn-discord"
+              href="https://discord.gg/ZaUZybtG5w"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Rejoindre le Discord
+            </a>
+            <button id="copy-discord-btn" class="btn btn-ghost" type="button" title="Copier l'invitation Discord">
+              Copier le lien
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Carte Radmin VPN -->
+      <article class="card card-radmin">
+        <div>
+          <div class="card-header">
+            <div class="icon-box icon-radmin" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                <path d="m9 12 2 2 4-4"/>
+              </svg>
+            </div>
+            <div>
+              <div class="card-tag">Connexion Obligatoire</div>
+              <h2>Radmin VPN</h2>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <p>
+              <strong>Radmin VPN est obligatoire</strong> pour jouer sur le serveur local. Il est optimisé avec
+              quasiment aucun lag — c'est d'ailleurs pour ça que le serveur est <strong>limité à 50 joueurs</strong>.
+            </p>
+            <p>
+              Le serveur local est <strong>temporaire</strong> : à l'avenir, un vrai serveur (non local) ouvrira.
+              Radmin VPN sert à se connecter au local et à relier le site web au serveur Conan Exiles pour suivre
+              vos <strong>quêtes, demandes d'items, achats, points</strong>, etc.
+            </p>
+          </div>
+        </div>
+
+        <div class="card-actions">
+          <div class="card-actions-row">
+            <a
+              class="btn btn-radmin"
+              href="https://www.radmin-vpn.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Télécharger Radmin VPN
+            </a>
+            <button id="open-modal-btn" class="btn btn-ghost" type="button">
+              Infos IP
+            </button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Checklist / Stepper d'intégration interactif -->
+    <section id="etapes" class="panel reveal" aria-label="Étapes de connexion">
+      <div class="panel-head">
+        <div>
+          <h2>Parcours de Connexion</h2>
+          <p class="panel-sub">Cochez vos étapes pour préparer votre arrivée sur l'hôte local.</p>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-label">
+            <span>Préparation</span>
+            <span id="step-progress-text">0 / 3</span>
+          </div>
+          <div class="progress-bar">
+            <div id="step-progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="steps-grid">
+        <div class="step-card" data-step="1">
+          <div class="step-top">
+            <span class="step-num">ÉTAPE 01</span>
+            <button class="step-check" type="button" aria-pressed="false">Valider</button>
+          </div>
+          <h3>Installer Radmin VPN</h3>
+          <p>Téléchargez et lancez Radmin VPN (obligatoire pour rejoindre le serveur local optimisé).</p>
+        </div>
+
+        <div class="step-card" data-step="2">
+          <div class="step-top">
+            <span class="step-num">ÉTAPE 02</span>
+            <button class="step-check" type="button" aria-pressed="false">Valider</button>
+          </div>
+          <h3>Rejoindre Discord &amp; Réseau</h3>
+          <p>Récupérez les identifiants de l'instance Radmin VPN et l'IP du serveur Conan Exiles sur Discord.</p>
+        </div>
+
+        <div class="step-card" data-step="3">
+          <div class="step-top">
+            <span class="step-num">ÉTAPE 03</span>
+            <button class="step-check" type="button" aria-pressed="false">Valider</button>
+          </div>
+          <h3>Lier Site &amp; Serveur</h3>
+          <p>Connectez-vous au jeu pour suivre vos points, récompenses, quêtes, demandes d'items et achats.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Aperçu interactif du Hub de Synchronisation -->
+    <section id="hub" class="panel reveal" aria-label="Aperçu de la synchronisation site et serveur">
+      <div class="panel-head">
+        <div>
+          <h2>Hub de Synchronisation (Aperçu)</h2>
+          <p class="panel-sub">Visualisez comment le site suit votre activité liée au serveur Conan Exiles.</p>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Catégories de synchronisation">
+        <button class="tab-btn" role="tab" aria-selected="true" data-tab="points">Points &amp; Récompenses</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="quetes">Quêtes &amp; Demandes</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="clans">Guerres de Clans</button>
+      </div>
+
+      <div id="tab-preview" class="preview-grid" role="tabpanel"></div>
+
+      <div class="preview-note">
+        <span>Aperçu illustratif — les données réelles sont synchronisées via l'instance Radmin VPN.</span>
+        <button id="open-modal-btn-2" class="ctrl-btn" type="button">Voir les consignes IP / Radmin</button>
+      </div>
+    </section>
+
+    <footer>
+      La Forge des Exilés — Serveur local temporaire Conan Exiles • Semi-RP &amp; Guerres de Clans • Futur serveur dédié à venir
+    </footer>
+  </main>
+
+  <!-- Modale d'informations Radmin / IP -->
+  <div id="info-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modal-title">Connexion Radmin VPN &amp; IP</h3>
+        <button id="close-modal-btn" class="modal-close" type="button" aria-label="Fermer">✕</button>
+      </div>
+      <p class="panel-sub">
+        Pour des raisons de sécurité et de rotation sur ce serveur local temporaire (50 joueurs max), les accès en direct
+        sont publiés uniquement sur le Discord officiel.
+      </p>
+      <div class="info-box">
+        <div><strong>Instance Radmin VPN :</strong> Disponible dans le salon dédié sur Discord</div>
+        <div><strong>IP Conan Exiles :</strong> Publiée après validation de votre connexion VPN</div>
+        <div><strong>Lien Discord :</strong> https://discord.gg/ZaUZybtG5w</div>
+      </div>
+      <div class="card-actions-row">
+        <a class="btn btn-discord" href="https://discord.gg/ZaUZybtG5w" target="_blank" rel="noopener noreferrer">
+          Ouvrir Discord
+        </a>
+        <button id="modal-copy-btn" class="btn btn-ghost" type="button">Copier l'invitation</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de retour utilisateur -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // 1. Particules de braises animées sur Canvas (avec bascule mode performance)
+      const canvas = document.getElementById("ember-canvas");
+      const ctx = canvas ? canvas.getContext("2d") : null;
+      const perfToggle = document.getElementById("perf-toggle");
+      let perfLite = false;
+      let sparks = [];
+      let rafId = null;
+
+      function resizeCanvas() {
+        if (!canvas) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(window.innerWidth * dpr);
+        canvas.height = Math.floor(window.innerHeight * dpr);
+        if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function createSparks(count) {
+        return Array.from({ length: count }, () => ({
+          x: Math.random() * window.innerWidth,
+          y: window.innerHeight + Math.random() * 140,
+          r: 1 + Math.random() * 2.6,
+          vy: 0.45 + Math.random() * 1.35,
+          vx: (Math.random() - 0.5) * 0.65,
+          alpha: 0.25 + Math.random() * 0.65,
+          phase: Math.random() * Math.PI * 2
+        }));
+      }
+
+      function drawSparks() {
+        if (!ctx || !canvas) return;
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        for (const s of sparks) {
+          s.y -= s.vy;
+          s.x += s.vx + Math.sin(s.phase + s.y * 0.012) * 0.35;
+          if (s.y < -12) {
+            s.y = window.innerHeight + 16;
+            s.x = Math.random() * window.innerWidth;
+          }
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(245, 158, 11, ${s.alpha})`;
+          ctx.fill();
+        }
+        rafId = requestAnimationFrame(drawSparks);
+      }
+
+      resizeCanvas();
+      sparks = createSparks(48);
+      drawSparks();
+
+      window.addEventListener("resize", resizeCanvas);
+
+      if (perfToggle) {
+        perfToggle.addEventListener("click", () => {
+          perfLite = !perfLite;
+          document.body.classList.toggle("perf-lite", perfLite);
+          perfToggle.setAttribute("aria-pressed", String(perfLite));
+          perfToggle.textContent = perfLite ? "Mode Perf : ON" : "Mode Perf : OFF";
+          if (rafId) cancelAnimationFrame(rafId);
+          sparks = createSparks(perfLite ? 14 : 48);
+          drawSparks();
+        });
+      }
+
+      // 2. Toast utilitaire & copie presse-papiers
+      const toast = document.getElementById("toast");
+      let toastTimer = null;
+
+      function showToast(message) {
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.add("is-visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 2600);
+      }
+
+      const discordUrl = "https://discord.gg/ZaUZybtG5w";
+      function copyDiscordLink() {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(discordUrl).catch(() => {});
+          }
+          const ta = document.createElement("textarea");
+          ta.value = discordUrl;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          showToast("Invitation Discord copiée !");
+        } catch (err) {
+          showToast("Lien : " + discordUrl);
+        }
+      }
+
+      document.getElementById("copy-discord-btn")?.addEventListener("click", copyDiscordLink);
+      document.getElementById("modal-copy-btn")?.addEventListener("click", copyDiscordLink);
+
+      // 3. Modale d'informations IP / Radmin
+      const modal = document.getElementById("info-modal");
+      const openModal = () => modal?.classList.add("is-open");
+      const closeModal = () => modal?.classList.remove("is-open");
+
+      document.getElementById("open-modal-btn")?.addEventListener("click", openModal);
+      document.getElementById("open-modal-btn-2")?.addEventListener("click", openModal);
+      document.getElementById("close-modal-btn")?.addEventListener("click", closeModal);
+      modal?.addEventListener("click", (e) => {
+        if (e.target === modal) closeModal();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeModal();
+      });
+
+      // 4. Stepper interactif de connexion
+      const stepCards = Array.from(document.querySelectorAll(".step-card"));
+      const progressText = document.getElementById("step-progress-text");
+      const progressFill = document.getElementById("step-progress-fill");
+
+      function updateProgress() {
+        const done = stepCards.filter((c) => c.classList.contains("is-done")).length;
+        if (progressText) progressText.textContent = `${done} / ${stepCards.length}`;
+        if (progressFill) progressFill.style.width = `${(done / stepCards.length) * 100}%`;
+      }
+
+      stepCards.forEach((card) => {
+        const btn = card.querySelector(".step-check");
+        btn?.addEventListener("click", () => {
+          const isDone = card.classList.toggle("is-done");
+          btn.setAttribute("aria-pressed", String(isDone));
+          btn.textContent = isDone ? "Validé ✓" : "Valider";
+          updateProgress();
+        });
+      });
+
+      // 5. Onglets d'aperçu du Hub de Synchronisation
+      const tabData = {
+        points: [
+          { meta: "Solde lié", title: "Points de Forge", desc: "Cumulez des points via vos sessions sur le serveur local et échangez-les contre des récompenses." },
+          { meta: "Boutique web", title: "Achats & Suivi", desc: "Historique de vos commandes et livraisons synchronisées avec votre personnage." },
+          { meta: "Récompenses", title: "Équipements & Packs", desc: "Débloquez des avantages Semi-RP ou des lots de soutien pour votre clan." }
+        ],
+        quetes: [
+          { meta: "Journal actif", title: "Quêtes Semi-RP", desc: "Suivez vos objectifs narratifs et contrats de chasse directement depuis le portail." },
+          { meta: "Demandes d'items", title: "Tickets d'artisanat", desc: "Centralisez vos demandes d'items auprès des forgerons et admins sans rien perdre." },
+          { meta: "Validation", title: "Statut temps réel", desc: "Vérifiez si une demande est en attente, forgée ou remise en jeu." }
+        ],
+        clans: [
+          { meta: "Conflits", title: "Guerres de Clans", desc: "Préparez vos assauts, bannières et trêves dans le respect des règles Semi-RP." },
+          { meta: "Capacité", title: "50 Joueurs Max", desc: "Limite calibrée pour garder un serveur local fluide avec quasiment aucun lag." },
+          { meta: "Évolution", title: "Transition Dédiée", desc: "Serveur local temporaire avant l'ouverture future d'un véritable serveur non local." }
+        ]
+      };
+
+      const tabButtons = Array.from(document.querySelectorAll(".tab-btn"));
+      const tabPreview = document.getElementById("tab-preview");
+
+      function renderTab(key) {
+        const items = tabData[key] || tabData.points;
+        if (!tabPreview) return;
+        tabPreview.innerHTML = items
+          .map(
+            (item) => `
+              <article class="preview-card">
+                <div class="preview-meta">${item.meta}</div>
+                <h3>${item.title}</h3>
+                <p>${item.desc}</p>
+              </article>
+            `
+          )
+          .join("");
+      }
+
+      tabButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          tabButtons.forEach((b) => b.setAttribute("aria-selected", "false"));
+          btn.setAttribute("aria-selected", "true");
+          renderTab(btn.dataset.tab);
+        });
+      });
+      renderTab("points");
+
+      // 6. Révélation au défilement
+      const reveals = document.querySelectorAll(".reveal");
+      if ("IntersectionObserver" in window) {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add("is-visible");
+                observer.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.12 }
+        );
+        reveals.forEach((el) => observer.observe(el));
+      } else {
+        reveals.forEach((el) => el.classList.add("is-visible"));
+      }
+    })();
+  </script>
+</body>
+</html>
